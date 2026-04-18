@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>📓Zypheron Spam Panel🌹</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  margin:0;
+  font-family:Arial;
+  background:radial-gradient(circle,#020617,#000);
+  color:white;
+}
+
+body::before {
+  content:"Zypheron Family";
+  position:fixed;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  font-size:80px;
+  color:rgba(0,255,150,0.05);
+}
+
+.container { max-width:1000px; margin:30px auto; }
+
+.card {
+  background:rgba(255,255,255,0.05);
+  padding:20px;
+  border-radius:12px;
+  margin-bottom:20px;
+}
+
+input, textarea, select {
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+  background:black;
+  color:white;
+  border:1px solid #00ff88;
+}
+
+button {
+  margin-top:10px;
+  padding:12px;
+  width:100%;
+  background:#00ff88;
+  border:none;
+  font-weight:bold;
+}
+
+.preview {
+  margin-top:10px;
+  padding:10px;
+  background:black;
+  border:1px solid #00ff88;
+  white-space:pre-wrap;
+}
+
+.hidden { display:none; }
+
+.footer {
+  text-align:center;
+  font-size:12px;
+  color:#aaa;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="container">
+  <div class="card" style="max-width:400px;margin:auto;">
+    <h2>Connexion</h2>
+    <input id="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Mot de passe">
+    <button onclick="login()">Login</button>
+    <button onclick="register()">Créer</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="container hidden">
+
+  <div class="card">
+    <h2>Zypheron Panel</h2>
+    <button onclick="logout()">Déconnexion</button>
+  </div>
+
+  <!-- GRAPH -->
+  <div class="card">
+    <h3>Reports par jour</h3>
+    <canvas id="chart"></canvas>
+  </div>
+
+  <!-- FORM -->
+  <div class="card">
+
+    <h3>Créer report</h3>
+
+    <select id="lang">
+      <option value="fr">FR</option>
+      <option value="en">EN</option>
+      <option value="es">ES</option>
+    </select>
+
+    <input id="target" placeholder="Cible">
+    <textarea id="desc" placeholder="Description"></textarea>
+
+    <input type="file" id="file">
+
+    <button onclick="generateIA()">⚡ Générer IA</button>
+
+    <div id="preview" class="preview"></div>
+
+    <button onclick="save()">💾 Sauvegarder</button>
+    <button onclick="sendMail()">📧 Envoyer</button>
+
+  </div>
+
+  <!-- LIST -->
+  <div class="card">
+    <h3>Historique</h3>
+    <div id="list"></div>
+  </div>
+
+  <div class="footer">
+    ©MR DEVIS PRIME FATHER ZYPHERON
+  </div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-storage.js";
+
+// FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyAORyJX3D55rblmqmzx-X4Bnf4IPgiQwXc",
+  authDomain: "spam-b59e9.firebaseapp.com",
+  projectId: "spam-b59e9",
+  storageBucket: "spam-b59e9.firebasestorage.app"
+};
+
+const appFirebase = initializeApp(firebaseConfig);
+const auth = getAuth(appFirebase);
+const db = getFirestore(appFirebase);
+const storage = getStorage(appFirebase);
+
+// AUTH
+window.register = () => createUserWithEmailAndPassword(auth,email.value,password.value);
+window.login = () => signInWithEmailAndPassword(auth,email.value,password.value);
+window.logout = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  if(user){
+    login.style.display="none";
+    app.style.display="block";
+    load();
+  } else {
+    login.style.display="block";
+    app.style.display="none";
+  }
+});
+
+// IA
+window.generateIA = async () => {
+
+  let prompt = `
+Langue: ${lang.value}
+Cible: ${target.value}
+Description: ${desc.value}
+
+Rédige un signalement professionnel.
+`;
+
+  let res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method:"POST",
+    headers:{
+      "Authorization":"Bearer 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",
+      "Content-Type":"application/json"
+    },
+    body:JSON.stringify({
+      model:"gpt-4o-mini",
+      messages:[{role:"user",content:prompt}]
+    })
+  });
+
+  let data = await res.json();
+  preview.innerText = data.choices?.[0]?.message?.content || "Erreur IA";
+};
+
+// SAVE + UPLOAD
+window.save = async () => {
+
+  let file = document.getElementById("file").files[0];
+  let imageUrl = "";
+
+  if(file){
+    const storageRef = ref(storage, "reports/" + Date.now());
+    await uploadBytes(storageRef, file);
+    imageUrl = await getDownloadURL(storageRef);
+  }
+
+  await addDoc(collection(db,"reports"),{
+    target:target.value,
+    desc:desc.value,
+    generated:preview.innerText,
+    image:imageUrl,
+    date:new Date()
+  });
+};
+
+// LOAD + GRAPH
+let chart;
+
+function load(){
+  onSnapshot(collection(db,"reports"), snap=>{
+
+    let html="";
+    let stats = {};
+
+    snap.forEach(doc=>{
+      let d = doc.data();
+
+      // LIST
+      html += `
+      <div style="border:1px solid #00ff88;padding:10px;margin-top:10px;">
+        <b>${d.target}</b><br>
+        ${d.generated}
+        ${d.image ? `<br><img src="${d.image}" width="200">` : ""}
+      </div>`;
+
+      // DATE STATS
+      let date = new Date(d.date.seconds * 1000).toLocaleDateString();
+      stats[date] = (stats[date] || 0) + 1;
+    });
+
+    list.innerHTML = html;
+
+    // GRAPH
+    if(chart) chart.destroy();
+
+    const ctx = document.getElementById("chart");
+
+    chart = new Chart(ctx,{
+      type:"line",
+      data:{
+        labels:Object.keys(stats),
+        datasets:[{
+          label:"Reports / jour",
+          data:Object.values(stats),
+          borderColor:"#00ff88",
+          fill:false
+        }]
+      }
+    });
+
+  });
+}
+
+// MAIL
+window.sendMail = () => {
+  let text = preview.innerText;
+  window.location.href =
+  `mailto:support@support.whatsapp.com?body=${encodeURIComponent(text)}`;
+};
+
+</script>
+
+</body>
+</html>
